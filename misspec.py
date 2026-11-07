@@ -125,10 +125,14 @@ def save_calibration(params_dir, payload: dict) -> Path:
 
 
 def strengths_A(params_dir, overrides: dict | None = None) -> dict:
-    """``lam_Y``, ``lam_SC``, ``lam_AA``. Overrides win; else the stored solution."""
+    """``lam_Y``, ``lam_SC``, ``lam_AA``. Overrides win; else the stored solution.
+
+    The calibration is symmetric (``lam_Y = lam_AA``, ``lam_SC = 0``) and
+    stores ``lam_Y``; ``CONFOUNDER_LAM_Y`` is only the fallback for older files.
+    """
     stored = load_calibration(params_dir).get("A") or {}
     out = {
-        "lam_Y": CONFOUNDER_LAM_Y,
+        "lam_Y": stored.get("lam_Y", CONFOUNDER_LAM_Y),
         "lam_SC": stored.get("lam_SC"),
         "lam_AA": stored.get("lam_AA"),
         "rho": stored.get("rho", CONFOUNDER_RHO),

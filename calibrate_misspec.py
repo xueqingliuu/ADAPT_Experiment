@@ -19,13 +19,25 @@ environment's own coefficient. ``SE(diff)`` is a cluster bootstrap over
 ``SE(diff) < 2%`` of ``|coef_unmodified|``. Episodes double up to
 ``--max-episodes`` (default 256).
 
-A. Fix ``lam_Y = 0.5``. 2-D search on ``(lam_SC, lam_AA)`` so each paired
-difference (modified − unmodified) of the ``Mbar_SC`` / ``Mbar_AA``
-coefficients in ``Y_{w+1} ~ (1, Y_w, Mbar_SC, Mbar_AA)`` is within 5% of
-``|coef_unmodified|``.
+All regressions include fixed effects for each (participant, episode)
+cluster (within-cluster demeaning), so the coefficients are within-person
+week-to-week associations; pooling participants without them mixes
+between-person differences into the coefficients (the pooled step-count
+coefficient came out negative although every participant's is positive).
+
+A. Symmetric confounding: ``lam_AA = lam_Y = lam`` and ``lam_SC = 0``. The
+hidden weekly factor enters anticipated affect and CAE with the same
+standardized loading, and not step counts (the step-count -> CAE coefficient
+is small, ~0.036, and a relative 5% match on it is not meaningful). With
+``lam_Y`` fixed at 0.5 instead, a tiny ``lam_AA`` (~0.005) already restores
+the association, so the factor would barely touch affect. 1-D search on
+``lam`` so the paired difference (modified − unmodified) of the
+``Mbar_AA`` coefficient in ``Y_{w+1} ~ (Y_w, Mbar_SC, Mbar_AA)`` (with
+fixed effects) is within 5% of ``|coef_unmodified|``. The ``Mbar_SC``
+coefficient is reported, not matched.
 
 B. ``Y_{w+1} = mu^Y + beta_D * f_w + eps`` (no −0.5 centering). Fit
-``Y_{w+1} ~ (1, Y_w, f_w)`` in the unmodified environment and in B with
+``Y_{w+1} ~ (Y_w, f_w)`` (fixed effects) in the unmodified environment and in B with
 ``beta_D = 0`` (mediator action effects halved). Set
 ``beta_D = b_unmod - b_B(0)``. Verify on fresh seeds; one secant step if
 the paired ``f_w`` difference is not within 5% of ``|b_unmod|``.
@@ -57,12 +69,17 @@ MATCH_TOL = 0.05
 MIN_EPISODES = 4
 DEFAULT_MAX_EPISODES = 256
 DEFAULT_N_BOOT = 200
-A_GROW_LAMS = (0.30, 0.30)
+A_LAM_SC = 0.0                      # the confounder does not enter step counts
+A_GROW_LAM = 0.075                  # common lam_AA = lam_Y while growing episodes
+A_GRID = (0.0, 0.025, 0.05, 0.075, 0.10, 0.15, 0.30)
 A_REFINE_MAX_EVALS = 8
+# Columns after within-cluster demeaning (intercept removed):
+#   A: [Y_w, Mbar_SC, Mbar_AA]      B: [Y_w, f_w]
 A_NAMES = ("Mbar_SC", "Mbar_AA")
-A_IDXS = (2, 3)
+A_IDXS = (1, 2)
+A_MATCH = "Mbar_AA"
 B_NAMES = ("f_w",)
-B_IDXS = (2,)
+B_IDXS = (1,)
 VERIFY_SEED_SHIFT = 1_000_003
 
 
@@ -142,14 +159,32 @@ def _run_random_episode(
     return rec
 
 
+def _demean(a: np.ndarray) -> np.ndarray:
+    return a - a.mean(axis=0, keepdims=True)
+
+
 def _cluster_from_rec(rec, *, uid: int, episode: int) -> dict:
+    """One (participant, episode) cluster, demeaned within the cluster.
+
+    Within-cluster demeaning is the fixed-effects (within) estimator with one
+    intercept per cluster, so the intercept column is dropped. It is done per
+    cluster, so a cluster bootstrap resamples whole demeaned clusters.
+    """
     if not rec:
         raise RuntimeError("empty episode")
     y = np.asarray([r[0] for r in rec], dtype=float)
-    xa = np.vstack([r[1] for r in rec])
+    xa = np.vstack([r[1] for r in rec])          # [1, Y_w, Mbar_SC, Mbar_AA]
     fw = np.asarray([r[2] for r in rec], dtype=float)
-    xb = np.column_stack([np.ones(y.size), xa[:, 1], fw])
-    return {"uid": int(uid), "episode": int(episode), "y": y, "Xa": xa, "Xb": xb}
+    xb = np.column_stack([xa[:, 1], fw])          # [Y_w, f_w]
+    return {
+        "uid": int(uid),
+        "episode": int(episode),
+        "y": _demean(y),
+        "Xa": _demean(xa[:, 1:]),
+        "Xb": _demean(xb),
+        "y_raw": y,
+        "Xa_raw": xa,
+    }
 
 
 def collect_clusters(
@@ -299,8 +334,10 @@ def _print_se_misses(rows: list[dict], *, max_episodes: int) -> None:
         )
 
 
-def _enough_se(rows: list[dict]) -> bool:
-    return all(bool(r["se_criterion_met"]) for r in rows)
+def _enough_se(rows: list[dict], names=None) -> bool:
+    """SE(diff) criterion over the matched coefficients (all rows by default)."""
+    use = [r for r in rows if names is None or r["name"] in names]
+    return all(bool(r["se_criterion_met"]) for r in use)
 
 
 def _projected_growth_s(episodes: int, cap: int, wall: float, *, added: int | None = None) -> float:
@@ -379,8 +416,12 @@ def _grow_paired(
     which: str,
     strengths,
     rng: np.random.Generator,
+    criterion_names=None,
 ):
-    """Double episodes until paired SE(diff) meets the criterion (or the cap)."""
+    """Double episodes until paired SE(diff) meets the criterion (or the cap).
+
+    ``criterion_names`` restricts the criterion to the matched coefficients.
+    """
     cap = max(int(max_episodes), MIN_EPISODES)
     episodes = min(max(int(start_episodes), MIN_EPISODES), cap)
     last = None
@@ -409,12 +450,20 @@ def _grow_paired(
             wall=wall,
         )
         last = (episodes, clu_u, clu_m, rows, wall)
-        if _enough_se(rows) or episodes >= cap:
-            if not _enough_se(rows):
-                _print_se_misses(rows, max_episodes=cap)
+        if _enough_se(rows, criterion_names) or episodes >= cap:
+            if not _enough_se(rows, criterion_names):
+                _print_se_misses(
+                    [r for r in rows if criterion_names is None or r["name"] in criterion_names],
+                    max_episodes=cap,
+                )
             return last
         episode_start = episodes
         episodes = min(cap, episodes * 2)
+
+
+def _a_strengths(lam: float) -> dict:
+    """Symmetric A: the factor loads equally on affect and CAE, not steps."""
+    return {"lam_SC": A_LAM_SC, "lam_AA": float(lam), "lam_Y": float(lam)}
 
 
 def calibrate_A(
@@ -432,98 +481,85 @@ def calibrate_A(
     episodes, clu_u, _clu_grow, grow_rows, grow_wall = _grow_paired(
         params_dir, user_ids, nweek=nweek, seed0=seed0,
         start_episodes=episodes, max_episodes=max_episodes, n_boot=n_boot,
-        which="A", strengths={"lam_SC": A_GROW_LAMS[0], "lam_AA": A_GROW_LAMS[1]},
-        rng=rng,
+        which="A", strengths=_a_strengths(A_GROW_LAM),
+        rng=rng, criterion_names=(A_MATCH,),
     )
-    n_eval_est = 16
+    i_sc, i_aa = A_NAMES.index("Mbar_SC"), A_NAMES.index("Mbar_AA")
     print(
-        f"  A search at episodes={episodes}: ~{n_eval_est}+ modified evals; "
+        f"  A search (lam_SC={A_LAM_SC:g}, lam_AA = lam_Y = lam) at episodes={episodes}: "
+        f"{len(A_GRID)} grid + <= {A_REFINE_MAX_EVALS} refine evals; "
         f"one eval ~{grow_wall / 2:.1f}s (unmodified cached)",
         flush=True,
     )
-    target_sc = float(grow_rows[0]["coef_unmodified"])
-    target_aa = float(grow_rows[1]["coef_unmodified"])
+    target_sc = float(grow_rows[i_sc]["coef_unmodified"])
+    target_aa = float(grow_rows[i_aa]["coef_unmodified"])
+    evals: dict[float, tuple] = {}
 
-    def fit(lams):
+    def fit(lam):
+        lam = float(lam)
+        if lam in evals:
+            return evals[lam]
         clu_m = collect_clusters(
             params_dir, user_ids, nweek=nweek, episodes=episodes,
-            seed0=seed0, misspec="A",
-            strengths={"lam_SC": lams[0], "lam_AA": lams[1]},
+            seed0=seed0, misspec="A", strengths=_a_strengths(lam),
         )
         rows = paired_fit(clu_u, clu_m, which="A", n_boot=n_boot, rng=rng)
-        _print_paired_rows(f"lam_SC={lams[0]:.3f} lam_AA={lams[1]:.3f}", rows)
-        d_sc, d_aa = float(rows[0]["diff"]), float(rows[1]["diff"])
-        return rows, d_sc, d_aa
+        _print_paired_rows(f"lam_SC={A_LAM_SC:.3f} lam_AA=lam_Y={lam:.4f}", rows)
+        evals[lam] = (rows, float(rows[i_aa]["diff"]))
+        return evals[lam]
 
-    grid = [0.15, 0.30, 0.45, 0.60]
-    best = None
-    best_pack = None
-    for ls in grid:
-        for la in grid:
-            pack = fit((ls, la))
-            score = abs(pack[1]) + abs(pack[2])
-            if best is None or score < best[0]:
-                best = (score, ls, la)
-                best_pack = pack
-    lam_sc, lam_aa = best[1], best[2]
-    rows, d_sc, d_aa = best_pack
-    matched = _match_met(d_sc, target_sc, tol) and _match_met(d_aa, target_aa, tol)
-    if not matched:
-        class _Budget(RuntimeError):
-            pass
-
-        n_eval = [0]
-        best_score, best_ls, best_la = best[0], lam_sc, lam_aa
-        best_pack = (rows, d_sc, d_aa)
-        try:
-            from scipy.optimize import least_squares
-
-            def fun(v):
-                n_eval[0] += 1
-                if n_eval[0] > A_REFINE_MAX_EVALS:
-                    raise _Budget()
-                ls = float(np.clip(v[0], 0.0, 0.95))
-                la = float(np.clip(v[1], 0.0, 0.95))
-                pack = fit((ls, la))
-                score = abs(pack[1]) + abs(pack[2])
-                nonlocal best_score, best_ls, best_la, best_pack
-                if score < best_score:
-                    best_score, best_ls, best_la, best_pack = score, ls, la, pack
-                return np.array([pack[1], pack[2]], dtype=float)
-
-            sol = least_squares(
-                fun, [lam_sc, lam_aa],
-                bounds=([0.0, 0.0], [0.95, 0.95]),
-                max_nfev=A_REFINE_MAX_EVALS,
-            )
-            ls = float(np.clip(sol.x[0], 0.0, 0.95))
-            la = float(np.clip(sol.x[1], 0.0, 0.95))
-            pack = fit((ls, la))
-            score = abs(pack[1]) + abs(pack[2])
-            if score < best_score:
-                best_ls, best_la, best_pack = ls, la, pack
-        except _Budget:
-            print(
-                f"  A refine stopped at {A_REFINE_MAX_EVALS} evals (keeping best so far)",
-                flush=True,
-            )
-        except Exception as exc:
-            print(f"  [warn] A refine failed ({exc}); keeping grid solution", flush=True)
-        lam_sc, lam_aa = float(best_ls), float(best_la)
-        rows, d_sc, d_aa = best_pack
-        matched = _match_met(d_sc, target_sc, tol) and _match_met(d_aa, target_aa, tol)
+    # Grid: d(lam) = coef_mod - coef_unmod for Mbar_AA. At lam = 0 the causal
+    # effect is halved and there is no confounding, so d < 0; confounding
+    # raises the coefficient. Take the first sign change from the left.
+    bracket = None
+    prev = None
+    for lam in A_GRID:
+        _rows, d = fit(lam)
+        if prev is not None and np.sign(prev[1]) != np.sign(d):
+            bracket = (prev[0], prev[1], lam, d)
+            break
+        prev = (lam, d)
+    best_lam = min(evals, key=lambda k: abs(evals[k][1]))
+    if bracket is not None and not _match_met(evals[best_lam][1], target_aa, tol):
+        lo, d_lo, hi, d_hi = bracket
+        for _ in range(A_REFINE_MAX_EVALS):
+            # Secant (regula falsi) inside the bracket.
+            lam = lo - d_lo * (hi - lo) / (d_hi - d_lo)
+            lam = float(np.clip(lam, lo + 1e-4, hi - 1e-4))
+            _rows, d = fit(lam)
+            if _match_met(d, target_aa, tol):
+                break
+            if np.sign(d) == np.sign(d_lo):
+                lo, d_lo = lam, d
+            else:
+                hi, d_hi = lam, d
+        best_lam = min(evals, key=lambda k: abs(evals[k][1]))
+    elif bracket is None:
+        print(
+            f"  [warn] no sign change of the Mbar_AA difference on grid {A_GRID}; "
+            "keeping the closest grid point",
+            flush=True,
+        )
+    lam_sc, lam_aa = A_LAM_SC, float(best_lam)
+    rows, d_aa = evals[best_lam]
+    matched = _match_met(d_aa, target_aa, tol)
     return {
-        "lam_Y": CONFOUNDER_LAM_Y,
+        "lam_Y": float(lam_aa),
         "lam_SC": float(lam_sc),
         "lam_AA": float(lam_aa),
+        "lam_SC_fixed": True,
+        "symmetric": "lam_Y = lam_AA",
+        "matched_coefficient": A_MATCH,
+        "regression": "within (participant x episode) fixed effects",
         "rho": CONFOUNDER_RHO,
         "target_coef_SC": target_sc,
         "target_coef_AA": target_aa,
         "paired": rows,
-        "relerr_SC": _relerr(rows[0]["coef_modified"], target_sc),
-        "relerr_AA": _relerr(rows[1]["coef_modified"], target_aa),
+        "relerr_SC": _relerr(rows[i_sc]["coef_modified"], target_sc),
+        "relerr_AA": _relerr(rows[i_aa]["coef_modified"], target_aa),
+        "grid_evals": {f"{k:.4f}": v[1] for k, v in sorted(evals.items())},
         "within_5pct": bool(matched),
-        "se_criterion_met": _enough_se(rows),
+        "se_criterion_met": _enough_se(rows, (A_MATCH,)),
         "max_episodes": int(max_episodes),
         "nweek": int(nweek),
         "episodes": int(episodes),
@@ -539,7 +575,8 @@ def calibrate_A(
 def _b_unmod_and_b0(clu_u, clu_m0) -> tuple[float, float]:
     bu, _ = fit_side(clu_u, "Xb")
     b0, _ = fit_side(clu_m0, "Xb")
-    return float(bu[2]), float(b0[2])
+    i = B_IDXS[0]
+    return float(bu[i]), float(b0[i])
 
 
 def calibrate_B(
