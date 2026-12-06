@@ -31,7 +31,6 @@ EXPERIMENT_ALGORITHMS = (
     "rl_v6_invariant_redistributed",
     "rl_v6_invariant_redistributed_resid",
     "rl_v7_base_g05",
-    "rl_v8_base_g097",
     "never_send",
     "always_send",
     "random_send",
@@ -45,7 +44,6 @@ EXPERIMENT_ALGORITHM_LABELS = {
         "RL V4: return-invariant redistributed + terminal residual (γ̄=0.9)"
     ),
     "rl_v7_base_g05": "RL base (γ̄=0.5 sensitivity)",
-    "rl_v8_base_g097": "RL base (γ̄=0.97, study-length horizon)",
     "never_send": "Never send (π_A=0)",
     "always_send": "Always send (π_A=1)",
     "random_send": "Random send (π_A=0.5)",
@@ -393,8 +391,9 @@ def _per_particle_posterior(
     # (not lagged), so substitution uses the particle's own trajectory.
     # Storage convention: y_hat_prev[:, 0] is the Y_1 placeholder; particle's
     # CAE at sim_w = sw lives at y_hat_prev[:, sw + 1].
-    # Cumulative tY rows are pre-filtered upstream to J_w == 1 weeks (rows where
-    # tilde_Y was actually observed); ``week_idx_cumul_tY`` tells us which sim_w
+    # Cumulative tY rows are pre-filtered upstream to J_w == 1 weeks with a
+    # finite CAE_short (rows where tilde_Y was actually observed);
+    # ``week_idx_cumul_tY`` tells us which sim_w
     # each kept row corresponds to so the per-particle CAE can be plugged in
     # correctly even though rows are non-contiguous.
     cae_curr_wks = y_hat_prev[j, week_idx_cumul_tY + 1]   # (n_obs,) – CAE at the kept sim_w's
@@ -543,6 +542,20 @@ class ParticleFilterRuntime:
         y_w = np.zeros(self.J)
         log_med_lik = np.zeros(self.J)
         mu_Y_arr = np.zeros(self.J)
+        # tilde_Y likelihood on an I=1, J=1 week. Zero when tilde_Y is missing,
+        # so it does not change the Y-only weights. X uses the observed Y_w,
+        # not the particle draw y_w[j].
+        log_tY_given_Y = np.zeros(self.J)
+        tY_observed = (
+            I_w == 1 and J_w == 1
+            and tilde_Y_w is not None
+            and np.isfinite(float(tilde_Y_w))
+        )
+        if tY_observed:
+            X_tY_obs = (
+                np.asarray(pf_data["X_tY_base"], dtype=float)
+                + float(Y_w) * np.asarray(pf_data["cae_delta_tY"], dtype=float)
+            )
         theta_diag_sources = []
 
         for j in range(self.J):
@@ -619,6 +632,13 @@ class ParticleFilterRuntime:
                     -0.5 * np.log(2.0 * np.pi * self.agent.sigma2_tilde_Y)
                     -0.5 * ((tilde_Y_w - mu_t) ** 2) / self.agent.sigma2_tilde_Y
                 )
+            elif tY_observed:
+                mu_tY = float(theta_tY_j @ X_tY_obs)
+                log_tY_given_Y[j] = (
+                    -0.5 * np.log(2.0 * np.pi * self.agent.sigma2_tilde_Y)
+                    -0.5 * ((float(tilde_Y_w) - mu_tY) ** 2)
+                    / self.agent.sigma2_tilde_Y
+                )
 
         log_w_prev = np.log(np.maximum(self.v_hat, 1e-300))
         if I_w == 1 and J_w == 1:
@@ -627,7 +647,7 @@ class ParticleFilterRuntime:
                 -0.5 * np.log(2.0 * np.pi * self.agent.sigma2_Y)
                 -0.5 * ((Y_w - mu_Y_arr) ** 2) / self.agent.sigma2_Y
             )
-            log_v_tilde = log_w_prev + log_med_lik + log_Y_lik
+            log_v_tilde = log_w_prev + log_med_lik + log_Y_lik + log_tY_given_Y
         else:
             log_v_tilde = log_w_prev + log_med_lik
 
@@ -2040,8 +2060,9 @@ def build_pf_data(
         cae_delta_full[:, 1] = 1.0
         y_tY_full = CAE_short_all[1:sim_w_prev + 1].copy()
         # ``wp_all[i]`` and ``CAE_short_all[i]`` are written on the same Sunday
-        # (i >= 1): J_i gates CAE of week i-1.
-        jw_tY_mask = wp_all[1:sim_w_prev + 1] == 1.0
+        # (i >= 1): J_i gates CAE of week i-1. A non-finite short CAE is
+        # unobserved even when that gate is open.
+        jw_tY_mask = (wp_all[1:sim_w_prev + 1] == 1.0) & np.isfinite(y_tY_full)
         X_cumul_tY = X_tY_full[jw_tY_mask]
         cae_delta_cumul_tY = cae_delta_full[jw_tY_mask]
         y_cumul_tY = y_tY_full[jw_tY_mask]
@@ -3273,10 +3294,11 @@ class WeekPacket:
     in play (e.g. ``wp`` in ``OnlineEnv``), else 0. ``outcome_from_packet`` uses
     it for both query arms.
 
-    ``OnlineEnv`` always fills ``Y_prev`` / ``tY_prev`` with finite latent weekly
-    values; ``J_w`` gates whether the PF treats them as observed. If ``J_w`` is
-    ``None``, the week-present gate is skipped and the active arm uses the
-    stored floats as-is.
+    ``OnlineEnv`` fills ``Y_prev`` / ``tY_prev`` with the latent weekly draws.
+    ``J_w == 0`` hides both. ``J_w == 1`` and ``I_w == 1`` expose both, except
+    a non-finite ``tY_prev``, which stays unobserved. ``J_w == 1`` and
+    ``I_w == 0`` exposes only ``tY_prev``. If ``J_w`` is ``None``, the
+    week-present gate is skipped and ``I_w == 1`` still returns no ``tilde_Y``.
     """
 
     k: int
@@ -3287,11 +3309,24 @@ class WeekPacket:
 
 
 def outcome_from_packet(packet: WeekPacket, I_w: int):
-    """Return ``(J_w, Y_w, tilde_Y_w)`` for the PF observation branch given ``I_w``."""
+    """Return ``(J_w, Y_w, tilde_Y_w)`` for the PF observation branch given ``I_w``.
+
+    When ``J_w == 1`` and ``I_w == 1`` both outcomes are observed. A non-finite
+    ``tY_prev`` is unobserved (``None``). The other branches are unchanged.
+    """
     if packet.J_w is not None and int(packet.J_w) != 1:
         return (0, None, None)
     if I_w == 1:
-        return (1, float(packet.Y_prev), None)
+        y_w = float(packet.Y_prev)
+        if packet.J_w is not None and int(packet.J_w) == 1:
+            tY = packet.tY_prev
+            if tY is None:
+                return (1, y_w, None)
+            tY = float(tY)
+            if not np.isfinite(tY):
+                return (1, y_w, None)
+            return (1, y_w, tY)
+        return (1, y_w, None)
     return (1, None, float(packet.tY_prev))
 
 # ──────────────────────────────────────────────────────────────────

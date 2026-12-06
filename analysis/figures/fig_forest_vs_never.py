@@ -61,7 +61,6 @@ Z95 = 1.96
 TABLE_ARMS = [
     ("rl_v7_base_g05", "RLSVI (\u03b3=0.5)"),
     ("rl_v1_base_g09", "RLSVI (\u03b3=0.9)"),
-    ("rl_v8_base_g097", "RLSVI (\u03b3=0.97)"),
     ("rl_v2_mtd_g09", "RLSVI (\u03b3=0.9)\n+ bottleneck value"),
     ("rl_v5_invariant_weekly", "RLSVI (\u03b3=0.9)\n+ potential shaping"),
     ("rl_v6_invariant_redistributed", "RLSVI (\u03b3=0.9)\n+ potential shaping\n+ learned redistribution"),

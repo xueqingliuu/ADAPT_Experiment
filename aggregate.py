@@ -46,7 +46,6 @@ markers = {
     "rl_v6_invariant_redistributed": "d-",
     "rl_v6_invariant_redistributed_resid": "s-",
     "rl_v7_base_g05": "o-",
-    "rl_v8_base_g097": "o--",
     "never_send": "x-",
     "always_send": "*-",
     "random_send": "+-",
