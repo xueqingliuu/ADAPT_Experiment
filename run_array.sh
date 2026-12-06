@@ -16,19 +16,7 @@
 ENV_VARIANT="${ENV_VARIANT:-env_para_vanilla}"
 # Testbed spec (sbatch --export=ALL,ENV_VARIANT=env_para_ste0.5,ADAPR_ACTIVITY=on,ADAPR_STAYER_FRACTION=0.25,ADAPR_MISSPEC=none).
 # Or select catalog()[i] with TESTBED_INDEX=0..29 (overrides ENV_VARIANT / activity / ψ / misspec).
-if [[ -n "${TESTBED_INDEX:-}" ]]; then
-  eval "$(python3 -c "
-from testbed import catalog
-s = catalog()[int('${TESTBED_INDEX}')]
-print(f'ENV_VARIANT={s.params_dir.name}')
-print(f'ADAPR_ACTIVITY={s.activity}')
-print(f'ADAPR_STAYER_FRACTION={s.stayer_fraction}')
-print(f'ADAPR_MISSPEC={s.misspec}')
-")"
-fi
-ADAPR_ACTIVITY="${ADAPR_ACTIVITY:-on}"
-ADAPR_STAYER_FRACTION="${ADAPR_STAYER_FRACTION:-0}"
-ADAPR_MISSPEC="${ADAPR_MISSPEC:-none}"
+# Resolved below, after the conda env is active (testbed imports numpy).
 # Simulated weeks (experiment.py --nweek). Default 36.
 #   sbatch --export=ALL,PRIOR_MODE=loo,NWEEK=300,RESULTS_ROOT=results_vanilla_w300_loo run_array.sh
 NWEEK="${NWEEK:-36}"
@@ -52,6 +40,21 @@ cd "$SLURM_SUBMIT_DIR"
 mkdir -p logs
 module load python
 mamba activate budgeted
+
+if [[ -n "${TESTBED_INDEX:-}" ]]; then
+  SPEC_LINES="$(python3 -c "
+from testbed import catalog
+s = catalog()[int('${TESTBED_INDEX}')]
+print(f'ENV_VARIANT={s.params_dir.name}')
+print(f'ADAPR_ACTIVITY={s.activity}')
+print(f'ADAPR_STAYER_FRACTION={s.stayer_fraction}')
+print(f'ADAPR_MISSPEC={s.misspec}')
+")" || { echo "TESTBED_INDEX=${TESTBED_INDEX}: catalog lookup failed" >&2; exit 1; }
+  eval "${SPEC_LINES}"
+fi
+ADAPR_ACTIVITY="${ADAPR_ACTIVITY:-on}"
+ADAPR_STAYER_FRACTION="${ADAPR_STAYER_FRACTION:-0}"
+ADAPR_MISSPEC="${ADAPR_MISSPEC:-none}"
 
 export ADAPR_PROJECT_ROOT="$SLURM_SUBMIT_DIR"
 export ADAPR_PARAMS_DIR="$ENV_VARIANT"

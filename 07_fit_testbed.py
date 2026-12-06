@@ -501,8 +501,11 @@ def build_cae_mixedlm_data(df, userid_all, K=14):
         fourSC = dat_user["4hour_step_norm"].to_numpy(dtype=float)
         anticipated_affect = dat_user["anticipated_affect_norm"].to_numpy(dtype=float)
 
-        # Match your current preprocessing.
-        CAE_avg_lastweek = fill_nan_with_mean(CAE_avg_lastweek)
+        # Lagged CAE is NOT imputed: a week whose last-week CAE is missing is
+        # dropped from the fit (see the dropna below). Filling it with the
+        # participant's mean made the lag a proxy for the person's level, and
+        # a1 absorbed between-person differences (0.64 filled vs ~0.52 not,
+        # Oct 14 data).
 
         # Convert decision-level rows to weekly rows.
         CAE_avg_sw = CAE_avg.reshape(-1, K)[:, 0]
@@ -582,9 +585,8 @@ def build_cae_short_mixedlm_data(df, userid_all, K=14):
         CAE_avg_sw = CAE_avg.reshape(-1, K)[:, 0]
         CAE_short_avg_sw = CAE_short_avg.reshape(-1, K)[:, 0]
 
-        # Predictor cannot contain NaN for MixedLM.
-        CAE_avg_sw_filled = fill_nan_with_mean(CAE_avg_sw)
-
+        # CAE_avg is not imputed: weeks without a full CAE are dropped from
+        # the fit (both surveys must be observed to relate them).
         for w in range(len(CAE_short_avg_sw)):
             rows.append(
                 {
@@ -592,7 +594,7 @@ def build_cae_short_mixedlm_data(df, userid_all, K=14):
                     "week_index": int(w),
                     "CAE_short_avg": CAE_short_avg_sw[w],
                     "intercept": 1.0,
-                    "CAE_avg": CAE_avg_sw_filled[w],
+                    "CAE_avg": CAE_avg_sw[w],
                 }
             )
 
@@ -1074,7 +1076,7 @@ CAE_RE_SD_PRIOR_MODE = np.full(len(THETA_CAE_NAMES), RE_SD_MODE_CONTINUOUS)
 
 cae_ml_df = build_cae_mixedlm_data(df_fit, userid_all, K=14)
 
-cae_ml_obs = cae_ml_df.dropna(subset=["CAE_avg"]).copy()
+cae_ml_obs = cae_ml_df.dropna(subset=["CAE_avg", "CAE_avg_lastweek"]).copy()
 
 X_cae_obs = cae_ml_obs[THETA_CAE_NAMES].to_numpy(dtype=float)
 y_cae_obs = cae_ml_obs["CAE_avg"].to_numpy(dtype=float)
@@ -1101,7 +1103,7 @@ print(f"CAE Bayesian fit converged: {mixedlm_CAE.converged}")
 
 cae_short_ml_df = build_cae_short_mixedlm_data(df_fit, userid_all, K=14)
 
-cae_short_ml_obs = cae_short_ml_df.dropna(subset=["CAE_short_avg"]).copy()
+cae_short_ml_obs = cae_short_ml_df.dropna(subset=["CAE_short_avg", "CAE_avg"]).copy()
 
 X_cae_short_obs = cae_short_ml_obs[THETA_CAE_SHORT_AVG_NAMES].to_numpy(dtype=float)
 y_cae_short_obs = cae_short_ml_obs["CAE_short_avg"].to_numpy(dtype=float)
@@ -1312,6 +1314,9 @@ for i, userid in enumerate(userid_all):
     # Y_w: CAE
     CAE_avg = dat_user['CAE_avg_norm'].to_numpy()
     CAE_avg_lastweek = dat_user['CAE_avg_lastweek_norm'].to_numpy()
+    # Unfilled copy for the CAE model (Model 10); the mediator models below
+    # still use the mean-filled lag as a covariate.
+    CAE_avg_lastweek_raw = np.asarray(CAE_avg_lastweek, dtype=float).copy()
     # tilde Y_w
     CAE_short_avg = dat_user['CAE_short_avg_norm'].to_numpy()
 
@@ -1531,7 +1536,7 @@ for i, userid in enumerate(userid_all):
     K = 14
 
     CAE_avg_sw = CAE_avg.reshape(-1, K)[:, 0]
-    CAE_avg_lastweek_sw = CAE_avg_lastweek.reshape(-1, K)[:, 0]
+    CAE_avg_lastweek_sw = CAE_avg_lastweek_raw.reshape(-1, K)[:, 0]
     Intercept_sw = np.ones(len(CAE_avg_sw))
 
     foursc_wk = fourSC.reshape(-1, K)
@@ -1562,7 +1567,8 @@ for i, userid in enumerate(userid_all):
 
     pred_CAE = CAE_cond @ theta_CAE_mean
 
-    idx_obs_CAE = ~np.isnan(CAE_avg_sw)
+    # Residuals only where the fit used the week: CAE and its lag observed.
+    idx_obs_CAE = ~np.isnan(CAE_avg_sw) & ~np.isnan(CAE_avg_lastweek_sw)
 
     _cae_lw_raw_first = float(dat_user['CAE_avg_lastweek_norm'].to_numpy(dtype=float)[0])
     resid_CAE = np.full_like(CAE_avg_sw, np.nan, dtype=float)
@@ -1605,7 +1611,7 @@ for i, userid in enumerate(userid_all):
 
     pred_CAE_short_avg = CAE_short_avg_cond @ theta_CAE_short_avg_mean
 
-    idx_obs_CAE_short_avg = ~np.isnan(CAE_short_avg_sw)
+    idx_obs_CAE_short_avg = ~np.isnan(CAE_short_avg_sw) & ~np.isnan(CAE_avg_sw)
     resid_CAE_short_avg = np.full_like(CAE_short_avg_sw, np.nan, dtype=float)
 
     if np.any(idx_obs_CAE_short_avg):
