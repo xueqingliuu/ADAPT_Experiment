@@ -318,7 +318,7 @@ def catalog_layer2(params_root: Path | None = None) -> list[TestbedSpec]:
 
 MISSPEC_BLURBS = {
     "none": "Fitted generator; no extra misspecification.",
-    "A": "Unmeasured weekly confounder of SC, AA, and Y; causal SC/AA→Y halved.",
+    "A": "Unmeasured weekly confounder of AA and Y; causal AA→Y halved (SC path unchanged).",
     "B": "Unmeasured direct A→Y path; mediator action effects halved.",
     "C": MISSPEC_C_BLURB,
     "D": "Recent burden raises the gap-start hazard; activity must be on.",

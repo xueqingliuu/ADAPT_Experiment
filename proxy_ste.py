@@ -145,6 +145,9 @@ def measure_spec(spec, args) -> dict:
 def screen_layer3(args) -> int:
     """Screen the 24 Layer-2 (misspec A–D) testbeds. Flag keeps the old name."""
     rows = catalog_layer2()
+    only = getattr(args, "screen_misspec", None)
+    if only:
+        rows = [s for s in rows if s.misspec in set(only)]
     print(
         f"Screening {len(rows)} Layer-2 testbeds "
         f"(flag proxy STE < {SCREEN_THRESHOLD})"
@@ -180,6 +183,13 @@ def build_parser() -> argparse.ArgumentParser:
         "--screen-layer3",
         action="store_true",
         help="Screen the 24 Layer-2 misspec A–D testbeds.",
+    )
+    p.add_argument(
+        "--screen-misspec",
+        nargs="*",
+        choices=("A", "B", "C", "D"),
+        default=None,
+        help="With --screen-layer3: only these misspecifications (default: all four).",
     )
     p.add_argument("--episodes", type=int, default=30)
     p.add_argument("--seed", type=int, default=ProxySpec.seed0)

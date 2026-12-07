@@ -80,7 +80,7 @@ Misspecifications (off by default; the simulator is unchanged when they are off)
 | Code | Meaning |
 | --- | --- |
 | none | Fitted generator; no extra misspecification. |
-| A | Unmeasured weekly confounder of SC, AA, and Y; causal SC/AA→Y halved. |
+| A | Unmeasured weekly confounder of AA and Y; causal AA→Y halved (SC path unchanged). |
 | B | Unmeasured direct A→Y path; mediator action effects halved. |
 | C | Action effects on SC/AA decay from week 1 as `m(w)=2^{-(w-1)/12}` (c=1: m(1)=1, m(12)≈0.53, m(36)≈0.132). |
 | D | Recent burden raises the gap-start hazard; activity must be on. |

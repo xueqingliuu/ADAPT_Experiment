@@ -181,10 +181,16 @@ def scale_action_theta(theta, indices: np.ndarray, scale: float) -> np.ndarray:
 
 
 def scale_cae_alphas(theta, scale: float = CAUSAL_ALPHA_SCALE) -> np.ndarray:
+    """Misspec A: scale the causal anticipated-affect -> CAE coefficient only.
+
+    The confounder enters anticipated affect and CAE (``lam_SC = 0``), so only
+    ``alpha_AA`` is halved. The step-count coefficient ``alpha_SC`` is left at
+    its fitted value: halving it without confounding step count would lower
+    the step-count pathway rather than confound it.
+    """
     if abs(float(scale) - 1.0) < 1e-15:
         return theta
     out = np.asarray(theta, dtype=float).copy()
-    out[CAE_SC_IDX] *= float(scale)
     out[CAE_AA_IDX] *= float(scale)
     return out
 

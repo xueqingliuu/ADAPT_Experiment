@@ -33,8 +33,10 @@ is small, ~0.036, and a relative 5% match on it is not meaningful). With
 the association, so the factor would barely touch affect. 1-D search on
 ``lam`` so the paired difference (modified − unmodified) of the
 ``Mbar_AA`` coefficient in ``Y_{w+1} ~ (Y_w, Mbar_SC, Mbar_AA)`` (with
-fixed effects) is within 5% of ``|coef_unmodified|``. The ``Mbar_SC``
-coefficient is reported, not matched.
+fixed effects) is within 5% of ``|coef_unmodified|``. Only the causal
+``alpha_AA`` is halved (``misspec.scale_cae_alphas``); ``alpha_SC`` keeps its
+fitted value, so the ``Mbar_SC`` coefficient should stay close to the
+unmodified one. It is reported, not matched.
 
 B. ``Y_{w+1} = mu^Y + beta_D * f_w + eps`` (no −0.5 centering). Fit
 ``Y_{w+1} ~ (Y_w, f_w)`` (fixed effects) in the unmodified environment and in B with
