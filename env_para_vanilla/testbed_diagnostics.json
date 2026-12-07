@@ -1,0 +1,123 @@
+{
+  "models": [
+    {
+      "divergences": 0,
+      "max_rhat": 1.0015594569456916,
+      "min_ess_bulk": 2506.186725893965,
+      "draws": 3000,
+      "chains": 4
+    },
+    {
+      "divergences": 0,
+      "max_rhat": 1.0014500746586479,
+      "min_ess_bulk": 3731.914987031506,
+      "draws": 3000,
+      "chains": 4
+    },
+    {
+      "divergences": 0,
+      "max_rhat": 1.0008934462813535,
+      "min_ess_bulk": 3692.325766391841,
+      "draws": 3000,
+      "chains": 4
+    },
+    {
+      "divergences": 0,
+      "max_rhat": 1.0048971872372137,
+      "min_ess_bulk": 1170.417369292677,
+      "draws": 3000,
+      "chains": 4
+    },
+    {
+      "divergences": 0,
+      "max_rhat": 1.000976158025697,
+      "min_ess_bulk": 3355.8801201753304,
+      "draws": 3000,
+      "chains": 4
+    },
+    {
+      "divergences": 0,
+      "max_rhat": 1.000739602642048,
+      "min_ess_bulk": 4673.376203344684,
+      "draws": 3000,
+      "chains": 4
+    },
+    {
+      "divergences": 0,
+      "max_rhat": 1.0005244600201664,
+      "min_ess_bulk": 5059.924286846374,
+      "draws": 3000,
+      "chains": 4
+    }
+  ],
+  "activity_filter": {
+    "excluded_rows": {
+      "fourSC": 0,
+      "anticipated_affect": 0,
+      "CAE": 0,
+      "CAE_short": 0,
+      "prior2hour": 0,
+      "active_status": 0,
+      "ws_interaction": 219
+    },
+    "nonzero_excluded": {
+      "fourSC": 0,
+      "anticipated_affect": 0,
+      "CAE": 0,
+      "CAE_short": 0,
+      "prior2hour": 0,
+      "active_status": 0,
+      "ws_interaction": 0
+    },
+    "zero_check": 0,
+    "filtered_outcomes": [
+      "ws_interaction"
+    ]
+  },
+  "stability_cap": {
+    "cap": 0.95,
+    "participants": {
+      "345": {
+        "cap": 0.95,
+        "original_gains": {
+          "gE": {
+            "never": -0.044540073241447736,
+            "always": 0.03080124732528751
+          },
+          "gY": {
+            "never": 0.9911023720443568,
+            "always": 0.9961978353650598
+          }
+        },
+        "gY": {
+          "method": "reduce_ar",
+          "original_alpha1": 0.769,
+          "new_alpha1": 0.7228021646349402,
+          "loop_scale": 1.0,
+          "original_alpha_SC": 0.051,
+          "new_alpha_SC": 0.051,
+          "original_alpha_AA": 0.556,
+          "new_alpha_AA": 0.556,
+          "original_gains": {
+            "never": 0.9911023720443568,
+            "always": 0.9961978353650598
+          },
+          "new_gains": {
+            "never": 0.944904536679297,
+            "always": 0.95
+          }
+        },
+        "new_gains": {
+          "gE": {
+            "never": -0.044540073241447736,
+            "always": 0.03080124732528751
+          },
+          "gY": {
+            "never": 0.944904536679297,
+            "always": 0.95
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,108 @@
+{
+  "A": {
+    "lam_Y": 0.1,
+    "lam_SC": 0.0,
+    "lam_AA": 0.1,
+    "lam_SC_fixed": true,
+    "symmetric": "lam_Y = lam_AA",
+    "matched_coefficient": "Mbar_AA",
+    "regression": "within (participant x episode) fixed effects",
+    "rho": 0.5,
+    "target_coef_SC": 0.04675752436158054,
+    "target_coef_AA": 0.5526736879412293,
+    "paired": [
+      {
+        "name": "Mbar_SC",
+        "coef_unmodified": 0.04675752436158054,
+        "coef_modified": 0.02097142750711889,
+        "diff": -0.02578609685446165,
+        "se_diff": 0.001458334499964828,
+        "se_diff_over_abs_unmod": 0.031189300970842333,
+        "se_unmodified": 0.0036939911651901144,
+        "se_modified": 0.0040015298872883446,
+        "se_criterion_met": false,
+        "within_5pct": false
+      },
+      {
+        "name": "Mbar_AA",
+        "coef_unmodified": 0.5526736879412293,
+        "coef_modified": 0.5399291275333605,
+        "diff": -0.012744560407868755,
+        "se_diff": 0.009307525325498571,
+        "se_diff_over_abs_unmod": 0.016840905453939983,
+        "se_unmodified": 0.017216818469377976,
+        "se_modified": 0.015202197468377811,
+        "se_criterion_met": true,
+        "within_5pct": true
+      }
+    ],
+    "relerr_SC": 0.5514855032754776,
+    "relerr_AA": 0.02305982840497378,
+    "grid_evals": {
+      "0.0000": -0.24792499188889439,
+      "0.0250": -0.22912251083322527,
+      "0.0500": -0.17617827499138516,
+      "0.0750": -0.09989943722762773,
+      "0.1000": -0.012744560407868755,
+      "0.1500": 0.15835975521343426
+    },
+    "within_5pct": true,
+    "se_criterion_met": true,
+    "max_episodes": 256,
+    "nweek": 12,
+    "episodes": 128,
+    "n_boot": 200,
+    "seed0": 20261026,
+    "n_users": 47,
+    "activity": "off",
+    "policy": "random_0.5",
+    "precision": "paired_cluster_bootstrap"
+  },
+  "B": {
+    "beta_D": 0.00681947477046841,
+    "b_unmod": 0.04783613629325254,
+    "b_B0": 0.04101666152278413,
+    "method": "direct_paired_difference",
+    "paired_grow": [
+      {
+        "name": "f_w",
+        "coef_unmodified": 0.04783613629325254,
+        "coef_modified": 0.04101666152278413,
+        "diff": -0.00681947477046841,
+        "se_diff": 0.000744682022418201,
+        "se_diff_over_abs_unmod": 0.015567353054039213,
+        "se_unmodified": 0.04541792761879645,
+        "se_modified": 0.04541254686361873,
+        "se_criterion_met": true,
+        "within_5pct": false
+      }
+    ],
+    "paired_verify": [
+      {
+        "name": "f_w",
+        "coef_unmodified": -0.1321092224312023,
+        "coef_modified": -0.13150000644705107,
+        "diff": 0.000609215984151229,
+        "se_diff": 0.0008445231225819591,
+        "se_diff_over_abs_unmod": 0.0063926129231572475,
+        "se_unmodified": 0.05734997569051184,
+        "se_modified": 0.057336128257674326,
+        "se_criterion_met": true,
+        "within_5pct": true
+      }
+    ],
+    "within_5pct": true,
+    "se_criterion_met": true,
+    "max_episodes": 256,
+    "nweek": 12,
+    "episodes": 4,
+    "n_boot": 200,
+    "seed0": 20261026,
+    "verify_seed0": 21261029,
+    "n_users": 47,
+    "activity": "off",
+    "policy": "random_0.5",
+    "centering": "none",
+    "precision": "paired_cluster_bootstrap"
+  }
+}

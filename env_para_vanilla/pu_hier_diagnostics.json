@@ -7,19 +7,27 @@
     33,
     72,
     75,
+    82,
     86,
     106,
+    112,
+    117,
     118,
     128,
     129,
+    138,
     143,
     170,
     184,
     195,
     204,
+    219,
     239,
     248,
+    251,
     252,
+    257,
+    259,
     269,
     277,
     281,
@@ -35,7 +43,9 @@
     356,
     361,
     369,
+    379,
     381,
+    388,
     393
   ],
   "chains": 4,
@@ -43,9 +53,22 @@
   "draws": 3000,
   "target_accept": 0.95,
   "max_treedepth": 12,
-  "divergences": 3,
-  "max_rhat": 1.0064,
-  "min_ess_bulk": 726.6798,
+  "divergences": 5,
+  "max_rhat": 1.004,
+  "min_ess_bulk": 876.706,
+  "activity_filter": {
+    "person_days_inactive": 226,
+    "person_days_outside_window": 0,
+    "person_weeks_inactive": 13,
+    "person_weeks_outside_window": 0,
+    "nonzero_excluded": {
+      "pv": 0,
+      "fw": 0,
+      "pj": 0,
+      "j": 0
+    },
+    "zero_check": 0
+  },
   "sigma_E_fixed": 0.3,
   "re_sd_mode": 0.5,
   "common_coefficients": [
@@ -53,12 +76,12 @@
     "d1"
   ],
   "E_limits": [
-    -2.384,
-    4.157
+    -3.378,
+    43.291
   ],
   "shared_noise_posterior_mean": {
-    "sigma_U1": 0.19791747891262484,
-    "sigma_U2": 0.18944091662372936,
-    "sigma_PV": 0.874367354826792
+    "sigma_U1": 0.19430507107710682,
+    "sigma_U2": 0.1869861975327524,
+    "sigma_PV": 0.8760016183050929
   }
 }

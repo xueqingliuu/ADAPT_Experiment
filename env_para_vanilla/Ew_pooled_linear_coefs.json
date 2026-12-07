@@ -1,12 +1,12 @@
 {
-  "intercept": 0.436,
-  "E_lag": 0.057,
-  "PV_sum": 0.0,
-  "FW_sum": 0.314,
-  "PJ_sum": 0.184,
+  "intercept": 0.756,
+  "E_lag": 0.088,
+  "PV_sum": 0.017,
+  "FW_sum": 0.252,
+  "PJ_sum": 0.092,
   "J_close": 0.0,
-  "half_J_close": 0.3,
-  "U1_impute_mean": 4.208480565371024,
-  "U2_impute_mean": 4.342756183745583,
+  "half_J_close": 0.298,
+  "U1_impute_mean": 4.187290969899665,
+  "U2_impute_mean": 4.327759197324415,
   "E_lag0": 2.0
 }
