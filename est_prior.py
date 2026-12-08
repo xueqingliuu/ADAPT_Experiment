@@ -682,9 +682,11 @@ THETA_CAE_SHORT_NAMES = ["intercept", "caeAverage"]
 # PF-specific column indices (must match experiment.py):
 #   * ``antic_lag1_col  = 1``: dailyAnticipatedAffectYesterday in antic, cleared
 #     at Monday (day 0).
-# (The fourSC PF model omits the AR-1 lag term entirely, so there is no
-#  fourSC lag column to clear.)
+#   * ``fourSC_lag1_col = 1``: stepCountNext4HourLag1 in fourSC, cleared at
+#     the first decision time of the week (Monday AM), so the week's mediators
+#     depend on earlier weeks only through the weekly state.
 _PF_ANTIC_LAG1_COL  = 1
+_PF_FOURSC_LAG1_COL = 1
 
 # PF only updates the mediator models on RL-controlled slots / days
 # (Mon–Sat).  Sunday slots / day are excluded.
@@ -700,7 +702,9 @@ def _build_fourSC_design(dat: pd.DataFrame) -> Tuple[np.ndarray, np.ndarray]:
         Sunday rows are dropped.
       * 7-day pageview EMA, yesterday anticipated affect, and 7-day Fitbit
         wear (and their action interactions) are omitted.
-      * AR-1 lag of 4-hour step count is a main effect only.
+      * AR-1 lag of 4-hour step count is a main effect only, and is set to 0
+        at the first decision time of each week (Monday AM), matching the
+        PF's week-boundary lag clearing.
       * Weekend has no action interaction, and neither has any 7-day summary
         (suggestions sent, interaction); AM/PM enters as a main effect and
         as ``Ah*decisionTimeSlot`` (trailing column).
@@ -743,6 +747,8 @@ def _build_fourSC_design(dat: pd.DataFrame) -> Tuple[np.ndarray, np.ndarray]:
     # Drop Sunday slots (indices 12, 13) → keep 12 RL-controlled slots per week.
     X = X[:, : _PF_FOURSC_SLOTS_PER_WEEK, :]
     y = y[:, : _PF_FOURSC_SLOTS_PER_WEEK]
+    # Clear the lag at the first decision time of every week (Monday AM).
+    X[:, 0, _PF_FOURSC_LAG1_COL] = 0.0
     X = X.reshape(-1, X.shape[2])
     y = y.reshape(-1)
     return X, y

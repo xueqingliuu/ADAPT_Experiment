@@ -1666,19 +1666,19 @@ class OnlineEnv:
         )
 
     def _pf_foursc_row(self, step_idx):
-        sim_w, _d_w, t_sim, d_global = self._decode_step_idx(step_idx)
+        sim_w, d_w, t_sim, d_global = self._decode_step_idx(step_idx)
         Ah = float(self.action_all[step_idx])
-        if step_idx > 0:
+        if d_w == 0 and t_sim == 0:
+            # First decision time of the week (Monday AM): the lag is cleared.
+            # In the working model a week's mediators depend on earlier weeks
+            # only through the weekly state (Y_w, E_w); Sunday PM's step count
+            # would add a path that bypasses it. Same rule as the Monday
+            # anticipated-affect lag (``build_pf_data``) and as
+            # ``est_prior._build_fourSC_design``.
+            lag1 = 0.0
+        else:
             prev = self.stepCountNext4HourAll[step_idx - 1]
             lag1 = float(prev) if np.isfinite(prev) else 0.0
-        else:
-            # Frozen MRT-start lag. Live s["stepCountNext4HourLag1"] is the
-            # most recently generated fourSC, so using it would inject a
-            # future outcome into week-0 Monday AM when historical PF rows
-            # are rebuilt at k ≥ 2.
-            lag1 = float(self._initial_foursc_lag1)
-            if not np.isfinite(lag1):
-                lag1 = 0.0
         return build_fourSC_features(
             yesterdayStepCount=self.logYesterdayStepCount[d_global],
             prior2HourStepCount=float(self.prior2HourStepCountAll[step_idx]),
